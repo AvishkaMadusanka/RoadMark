@@ -1,16 +1,27 @@
-# flutter_application_2
+# Road Mark App (Flutter)
 
-A new Flutter project.
+## 📌 About the Project
+Road Mark App is a mobile application built using Flutter to display and manage road marking information in a simple and user-friendly way. The app is designed to help users easily understand road signs and markings with a clean UI.
 
-## Getting Started
+## 🚀 Features
+- Clean and modern UI (Flutter Material Design)
+- View road markings information
+- Smooth navigation between screens
+- Fast and responsive performance
+- Cross-platform support (Android)
 
-This project is a starting point for a Flutter application.
+## 🛠️ Built With
+- Flutter
+- Dart
+- Firebase (if used)
+- Google Maps API (if used)
 
-A few resources to get you started if this is your first Flutter project:
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## ⚙️ Installation
+
+```bash
+git clone https://github.com/your-username/road-mark-app.git
+cd road-mark-app
+flutter pub get
+flutter run
