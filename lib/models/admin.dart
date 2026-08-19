@@ -38,14 +38,18 @@ class Admin {
   factory Admin.fromMap(Map<String, dynamic> map) {
     return Admin(
       id: map['id'],
-      firstName: map['firstName'],
-      lastName: map['lastName'],
-      email: map['email'],
-      password: map['password'],
-      role: map['role'] ?? 'admin',
-      isActive: map['isActive'] == 1,
-      createdAt: DateTime.parse(map['createdAt']),
-      lastLogin: map['lastLogin'] != null ? DateTime.parse(map['lastLogin']) : null,
+      firstName: (map['firstName'] ?? '').toString(),
+      lastName: (map['lastName'] ?? '').toString(),
+      email: (map['email'] ?? '').toString(),
+      password: (map['password'] ?? '').toString(),
+      role: (map['role'] ?? 'admin').toString(),
+      isActive: map['isActive'] == 1 || map['isActive'] == true,
+      createdAt: map['createdAt'] != null
+          ? DateTime.tryParse(map['createdAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      lastLogin: map['lastLogin'] != null
+          ? DateTime.tryParse(map['lastLogin'].toString())
+          : null,
     );
   }
 

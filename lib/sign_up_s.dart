@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'models/shop_owner.dart';
@@ -788,6 +788,7 @@ class _USONShopOwnerSignUpScreenState extends State<USONShopOwnerSignUpScreen> {
         email: _emailController.text,
         password: _passwordController.text,
         logoPath: _selectedLogo?.path,
+        profileImagePath: _selectedLogo?.path,
         latitude: _latitude,
         longitude: _longitude,
       );

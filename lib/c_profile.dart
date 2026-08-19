@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'c_edite_profile.dart';
@@ -141,15 +142,10 @@ class USONProfileAvatar extends StatelessWidget {
               ),
             ],
           ),
-          child: imageFile != null
-              ? ClipOval(
-                  child: Image.file(
-                    imageFile!,
-                    fit: BoxFit.cover,
-                  ),
-                )
-              : imageUrl != null
-              ? ClipOval(
+          child: (() {
+            if (kIsWeb) {
+              if (imageUrl != null) {
+                return ClipOval(
                   child: Image.network(
                     imageUrl!,
                     fit: BoxFit.cover,
@@ -163,14 +159,69 @@ class USONProfileAvatar extends StatelessWidget {
                       );
                     },
                   ),
-                )
-              : Center(
-                  child: Icon(
-                    Icons.person_outline,
-                    size: 50,
-                    color: USONProfileColors.darkGray,
+                );
+              }
+              if (imageFile != null) {
+                return ClipOval(
+                  child: Image.network(
+                    imageFile!.path,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Center(
+                        child: Icon(
+                          Icons.person_outline,
+                          size: 50,
+                          color: USONProfileColors.darkGray,
+                        ),
+                      );
+                    },
                   ),
+                );
+              }
+              return Center(
+                child: Icon(
+                  Icons.person_outline,
+                  size: 50,
+                  color: USONProfileColors.darkGray,
                 ),
+              );
+            }
+
+            if (imageFile != null) {
+              return ClipOval(
+                child: Image.file(
+                  imageFile!,
+                  fit: BoxFit.cover,
+                ),
+              );
+            }
+
+            if (imageUrl != null) {
+              return ClipOval(
+                child: Image.network(
+                  imageUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Center(
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 50,
+                        color: USONProfileColors.darkGray,
+                      ),
+                    );
+                  },
+                ),
+              );
+            }
+
+            return Center(
+              child: Icon(
+                Icons.person_outline,
+                size: 50,
+                color: USONProfileColors.darkGray,
+              ),
+            );
+          })(),
         ),
       ),
     );

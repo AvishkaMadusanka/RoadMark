@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
@@ -8,7 +9,6 @@ import 'c_profile.dart';
 import 'c_shop.dart';
 import 'models/shop_owner.dart';
 import 'models/database_helper.dart';
-import 'models/customer.dart';
 
 /// USON Home Dashboard Design System Colors
 class USONDashboardColors {
@@ -445,31 +445,35 @@ class _USONDashboardShopCardState extends State<USONDashboardShopCard> {
                     height: 130,
                     width: double.infinity,
                     color: USONDashboardColors.placeholderGray,
-                    child: widget.shop.imageUrl.startsWith('http')
-                        ? Image.network(
-                            widget.shop.imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Center(
-                                child: Icon(
-                                  Icons.image_outlined,
-                                  color: USONDashboardColors.darkGray,
-                                ),
-                              );
-                            },
-                          )
-                        : Image.file(
-                            File(widget.shop.imageUrl),
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Center(
-                                child: Icon(
-                                  Icons.image_outlined,
-                                  color: USONDashboardColors.darkGray,
-                                ),
-                              );
-                            },
-                          ),
+                    child: (() {
+                      if (widget.shop.imageUrl.startsWith('http') || kIsWeb) {
+                        return Image.network(
+                          widget.shop.imageUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Center(
+                              child: Icon(
+                                Icons.image_outlined,
+                                color: USONDashboardColors.darkGray,
+                              ),
+                            );
+                          },
+                        );
+                      }
+
+                      return Image.file(
+                        File(widget.shop.imageUrl),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Center(
+                            child: Icon(
+                              Icons.image_outlined,
+                              color: USONDashboardColors.darkGray,
+                            ),
+                          );
+                        },
+                      );
+                    })(),
                   ),
                 ),
 
@@ -610,14 +614,9 @@ class _USONHomeDashboardScreenState extends State<USONHomeDashboardScreen> {
 
 
   Future<void> _loadCustomerFirstName() async {
-    // Replace with actual logic to get the current logged-in customer ID/email
-    // For demonstration, let's assume you have a method to get the current user's email
-    String email = widget.userName; // Using userName as fallback for greeting
-    final dbHelper = DatabaseHelper();
-    final db = await dbHelper.database;
-    final result = await db.query(DatabaseHelper.customerTable, where: 'email = ?', whereArgs: [email]);
-    if (result.isNotEmpty) {
-      final customer = Customer.fromMap(result.first);
+    final email = widget.userName;
+    final customer = await DatabaseHelper().getCustomerByEmail(email);
+    if (customer != null) {
       setState(() {
         _customerFirstName = customer.firstName;
       });

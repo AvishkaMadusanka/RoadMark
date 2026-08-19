@@ -46,16 +46,18 @@ class Customer {
   factory Customer.fromMap(Map<String, dynamic> map) {
     return Customer(
       id: map['id'],
-      firstName: map['firstName'],
-      lastName: map['lastName'],
-      phone: map['phone'],
-      email: map['email'],
-      password: map['password'],
-      profileImagePath: map['profileImagePath'],
-      latitude: map['latitude'],
-      longitude: map['longitude'],
-      createdAt: DateTime.parse(map['createdAt']),
-      isActive: map['isActive'] == null ? true : map['isActive'] == 1,
+      firstName: (map['firstName'] ?? '').toString(),
+      lastName: (map['lastName'] ?? '').toString(),
+      phone: (map['phone'] ?? '').toString(),
+      email: (map['email'] ?? '').toString(),
+      password: (map['password'] ?? '').toString(),
+      profileImagePath: map['profileImagePath']?.toString(),
+      latitude: map['latitude'] is num ? (map['latitude'] as num).toDouble() : null,
+      longitude: map['longitude'] is num ? (map['longitude'] as num).toDouble() : null,
+      createdAt: map['createdAt'] != null
+          ? DateTime.tryParse(map['createdAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
+      isActive: map['isActive'] == null ? true : map['isActive'] == 1 || map['isActive'] == true,
     );
   }
 

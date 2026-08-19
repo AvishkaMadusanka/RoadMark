@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 's_home.dart';
 import 's_location.dart';
@@ -57,20 +58,23 @@ class _MyShopDetailsPageState extends State<MyShopDetailsPage> {
   }
 
   Widget _buildShopImage() {
-    if (shopOwner?.logoPath != null && shopOwner!.logoPath!.isNotEmpty) {
-      // Check if it's a URL or a file path
-      if (shopOwner!.logoPath!.startsWith('http')) {
+    final imagePath = shopOwner?.logoPath ?? shopOwner?.profileImagePath;
+    if (imagePath != null && imagePath.isNotEmpty) {
+      final isNetwork = imagePath.startsWith('http') || imagePath.startsWith('blob:');
+
+      if (isNetwork) {
         return Image.network(
-          shopOwner!.logoPath!,
+          imagePath,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) => Container(
             color: Colors.grey[300],
             child: const Center(child: Icon(Icons.store, size: 48, color: Colors.white54)),
           ),
         );
-      } else {
-        // It's a file path
-        final file = File(shopOwner!.logoPath!);
+      }
+
+      if (!kIsWeb) {
+        final file = File(imagePath);
         if (file.existsSync()) {
           return Image.file(
             file,

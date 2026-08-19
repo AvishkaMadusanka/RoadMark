@@ -1,21 +1,16 @@
-import 'dart:io';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:path/path.dart';
+﻿import 'package:firebase_database/firebase_database.dart';
+
+import 'admin.dart';
 import 'customer.dart';
 import 'shop_owner.dart';
-import 'admin.dart';
 
 class DatabaseHelper {
-  static const String _databaseName = 'uson_app.db';
-  static const int _databaseVersion = 6;
-
   static const String customerTable = 'customers';
   static const String shopOwnerTable = 'shop_owners';
   static const String adminTable = 'admins';
   static const String bookingTable = 'bookings';
   static const String bookingMessageTable = 'booking_messages';
 
-  // Column names
   static const String columnId = 'id';
   static const String columnFirstName = 'firstName';
   static const String columnLastName = 'lastName';
@@ -28,12 +23,9 @@ class DatabaseHelper {
   static const String columnLongitude = 'longitude';
   static const String columnBookingLatitude = 'bookingLatitude';
   static const String columnBookingLongitude = 'bookingLongitude';
-
   static const String columnShopName = 'shopName';
   static const String columnVehicleCategory = 'vehicleCategory';
   static const String columnLogoPath = 'logoPath';
-
-  // Admin specific columns
   static const String columnRole = 'role';
   static const String columnIsActive = 'isActive';
   static const String columnLastLogin = 'lastLogin';
@@ -46,407 +38,225 @@ class DatabaseHelper {
 
   static final DatabaseHelper _instance = DatabaseHelper._internal();
 
-  factory DatabaseHelper() {
-    return _instance;
-  }
+  factory DatabaseHelper() => _instance;
 
   DatabaseHelper._internal();
 
-  static Database? _database;
+  final DatabaseReference _root = FirebaseDatabase.instance.ref();
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+  DatabaseReference get customersRef => _root.child(customerTable);
+  DatabaseReference get shopOwnersRef => _root.child(shopOwnerTable);
+  DatabaseReference get adminsRef => _root.child(adminTable);
+  DatabaseReference get bookingsRef => _root.child(bookingTable);
+  DatabaseReference get bookingMessagesRef => _root.child(bookingMessageTable);
+
+  static int _generateId() => DateTime.now().millisecondsSinceEpoch;
+
+  Map<String, dynamic>? _readSingleMap(DataSnapshot snapshot) {
+    final value = snapshot.value;
+    if (value is! Map) {
+      return null;
+    }
+
+    Map<String, dynamic> map = <String, dynamic>{};
+    if (value.length == 1 && value.values.first is Map) {
+      final entry = value.entries.first;
+      final itemValue = entry.value;
+      if (itemValue is Map) {
+        for (final child in itemValue.entries) {
+          map[child.key.toString()] = child.value;
+        }
+      }
+      if (map['id'] == null) {
+        map['id'] = int.tryParse(entry.key.toString()) ?? 0;
+      }
+      return map;
+    }
+
+    for (final entry in value.entries) {
+      map[entry.key.toString()] = entry.value;
+    }
+
+    if (map['id'] == null) {
+      map['id'] = int.tryParse(snapshot.key ?? '0') ?? 0;
+    }
+    return map;
   }
 
-  Future<Database> _initDatabase() async {
-    // Initialize FFI database factory for desktop platforms
-    if (Platform.isWindows || Platform.isLinux) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
+  List<Map<String, dynamic>> _readListMap(DataSnapshot snapshot) {
+    final value = snapshot.value;
+    if (value is! Map) {
+      return const <Map<String, dynamic>>[];
     }
 
-    final String path = join(await getDatabasesPath(), _databaseName);
-    return await openDatabase(
-      path,
-      version: _databaseVersion,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
-    );
+    final list = <Map<String, dynamic>>[];
+    for (final entry in (value).entries) {
+      final map = <String, dynamic>{};
+      final itemValue = entry.value;
+      if (itemValue is Map) {
+        for (final child in (itemValue).entries) {
+          map[child.key.toString()] = child.value;
+        }
+      }
+      if (map['id'] == null) {
+        map['id'] = int.tryParse(entry.key.toString()) ?? 0;
+      }
+      list.add(map);
+    }
+    return list;
   }
 
-  Future<void> _onCreate(Database db, int version) async {
-    // Create customers table
-    await db.execute('''
-      CREATE TABLE $customerTable (
-        $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-        $columnFirstName TEXT NOT NULL,
-        $columnLastName TEXT NOT NULL,
-        $columnPhone TEXT NOT NULL,
-        $columnEmail TEXT NOT NULL UNIQUE,
-        $columnPassword TEXT NOT NULL,
-        $columnCreatedAt TEXT NOT NULL,
-        $columnProfileImagePath TEXT,
-        $columnLatitude REAL,
-        $columnLongitude REAL,
-        isActive INTEGER NOT NULL DEFAULT 1
-      )
-    ''');
-
-    // Create shop_owners table
-    await db.execute('''
-      CREATE TABLE $shopOwnerTable (
-        $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-        $columnShopName TEXT NOT NULL,
-        $columnVehicleCategory TEXT NOT NULL,
-        $columnPhone TEXT NOT NULL,
-        $columnEmail TEXT NOT NULL UNIQUE,
-        $columnPassword TEXT NOT NULL,
-        $columnLogoPath TEXT,
-        $columnProfileImagePath TEXT,
-        latitude REAL,
-        longitude REAL,
-        $columnCreatedAt TEXT NOT NULL,
-        isActive INTEGER NOT NULL DEFAULT 1,
-        isFavorite INTEGER NOT NULL DEFAULT 0
-      )
-    ''');
-
-    // Create admins table
-    await db.execute('''
-      CREATE TABLE $adminTable (
-        $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-        $columnFirstName TEXT NOT NULL,
-        $columnLastName TEXT NOT NULL,
-        $columnEmail TEXT NOT NULL UNIQUE,
-        $columnPassword TEXT NOT NULL,
-        $columnRole TEXT NOT NULL DEFAULT 'admin',
-        $columnIsActive INTEGER NOT NULL DEFAULT 1,
-        $columnCreatedAt TEXT NOT NULL,
-        $columnLastLogin TEXT
-      )
-    ''');
-
-    // Create bookings table
-    await db.execute('''
-      CREATE TABLE $bookingTable (
-        $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-        $columnCustomerId INTEGER NOT NULL,
-        $columnShopId INTEGER NOT NULL,
-        $columnStatus TEXT NOT NULL,
-        $columnCreatedAt TEXT NOT NULL,
-        $columnBookingLatitude REAL,
-        $columnBookingLongitude REAL
-      )
-    ''');
-
-    // Create booking messages table
-    await db.execute('''
-      CREATE TABLE $bookingMessageTable (
-        $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-        $columnBookingId INTEGER NOT NULL,
-        $columnSender TEXT NOT NULL,
-        $columnMessage TEXT NOT NULL,
-        $columnCreatedAt TEXT NOT NULL
-      )
-    ''');
+  Future<T?> _readOne<T>(Query query, T Function(Map<String, dynamic>) parser) async {
+    final snapshot = await query.get();
+    final data = _readSingleMap(snapshot);
+    if (data == null) return null;
+    return parser(data);
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      await db.execute(
-        'ALTER TABLE $shopOwnerTable ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0',
-      );
-    }
-    if (oldVersion < 3) {
-      await db.execute('''
-        CREATE TABLE $bookingTable (
-          $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-          $columnCustomerId INTEGER NOT NULL,
-          $columnShopId INTEGER NOT NULL,
-          $columnStatus TEXT NOT NULL,
-          $columnCreatedAt TEXT NOT NULL
-        )
-      ''');
-      await db.execute('''
-        CREATE TABLE $bookingMessageTable (
-          $columnId INTEGER PRIMARY KEY AUTOINCREMENT,
-          $columnBookingId INTEGER NOT NULL,
-          $columnSender TEXT NOT NULL,
-          $columnMessage TEXT NOT NULL,
-          $columnCreatedAt TEXT NOT NULL
-        )
-      ''');
-    }
-    if (oldVersion < 4) {
-      await db.execute(
-        'ALTER TABLE $customerTable ADD COLUMN $columnProfileImagePath TEXT',
-      );
-      await db.execute(
-        'ALTER TABLE $shopOwnerTable ADD COLUMN $columnProfileImagePath TEXT',
-      );
-    }
-    if (oldVersion < 5) {
-      await db.execute(
-        'ALTER TABLE $customerTable ADD COLUMN $columnLatitude REAL',
-      );
-      await db.execute(
-        'ALTER TABLE $customerTable ADD COLUMN $columnLongitude REAL',
-      );
-    }
-    if (oldVersion < 6) {
-      await db.execute(
-        'ALTER TABLE $bookingTable ADD COLUMN $columnBookingLatitude REAL',
-      );
-      await db.execute(
-        'ALTER TABLE $bookingTable ADD COLUMN $columnBookingLongitude REAL',
-      );
-    }
+  Future<List<T>> _readAll<T>(DatabaseReference ref, T Function(Map<String, dynamic>) parser) async {
+    final snapshot = await ref.get();
+    final data = _readListMap(snapshot);
+    return data.map((item) => parser(item)).toList();
   }
 
-  // Customer operations
   Future<int> insertCustomer(Customer customer) async {
-    final db = await database;
-    try {
-      return await db.insert(
-        customerTable,
-        customer.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    } catch (e) {
-      throw Exception('Failed to insert customer: $e');
-    }
+    final id = customer.id ?? _generateId();
+    final map = customer.toMap();
+    map['id'] = id;
+    await customersRef.child(id.toString()).set(map);
+    return id;
   }
 
   Future<Customer?> getCustomerByEmail(String email) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      customerTable,
-      where: '$columnEmail = ?',
-      whereArgs: [email],
-    );
-
-    if (maps.isNotEmpty) {
-      return Customer.fromMap(maps.first);
-    }
-    return null;
+    return _readOne(customersRef.orderByChild(columnEmail).equalTo(email), Customer.fromMap);
   }
 
   Future<Customer?> getCustomerByPhone(String phone) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      customerTable,
-      where: '$columnPhone = ?',
-      whereArgs: [phone],
-    );
+    return _readOne(customersRef.orderByChild(columnPhone).equalTo(phone), Customer.fromMap);
+  }
 
-    if (maps.isNotEmpty) {
-      return Customer.fromMap(maps.first);
-    }
-    return null;
+  Future<Customer?> getCustomerById(int id) async {
+    final snapshot = await customersRef.child(id.toString()).get();
+    final data = _readSingleMap(snapshot);
+    if (data == null) return null;
+    return Customer.fromMap(data);
   }
 
   Future<List<Customer>> getAllCustomers() async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(customerTable);
-    return List.generate(maps.length, (i) => Customer.fromMap(maps[i]));
+    return _readAll(customersRef, Customer.fromMap);
   }
 
   Future<int> updateCustomer(Customer customer) async {
-    final db = await database;
-    return await db.update(
-      customerTable,
-      customer.toMap(),
-      where: '$columnId = ?',
-      whereArgs: [customer.id],
-    );
+    final id = customer.id ?? _generateId();
+    final map = customer.toMap();
+    map['id'] = id;
+    await customersRef.child(id.toString()).set(map);
+    return 1;
   }
 
   Future<int> deleteCustomer(int id) async {
-    final db = await database;
-    return await db.delete(
-      customerTable,
-      where: '$columnId = ?',
-      whereArgs: [id],
-    );
+    await customersRef.child(id.toString()).remove();
+    return 1;
   }
 
-  // Shop Owner operations
   Future<int> insertShopOwner(ShopOwner shopOwner) async {
-    final db = await database;
-    try {
-      return await db.insert(
-        shopOwnerTable,
-        shopOwner.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    } catch (e) {
-      throw Exception('Failed to insert shop owner: $e');
-    }
+    final id = shopOwner.id ?? _generateId();
+    final map = shopOwner.toMap();
+    map['id'] = id;
+    await shopOwnersRef.child(id.toString()).set(map);
+    return id;
   }
 
   Future<ShopOwner?> getShopOwnerByEmail(String email) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      shopOwnerTable,
-      where: '$columnEmail = ?',
-      whereArgs: [email],
-    );
-
-    if (maps.isNotEmpty) {
-      return ShopOwner.fromMap(maps.first);
-    }
-    return null;
+    return _readOne(shopOwnersRef.orderByChild(columnEmail).equalTo(email), ShopOwner.fromMap);
   }
 
   Future<ShopOwner?> getShopOwnerByPhone(String phone) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      shopOwnerTable,
-      where: '$columnPhone = ?',
-      whereArgs: [phone],
-    );
+    return _readOne(shopOwnersRef.orderByChild(columnPhone).equalTo(phone), ShopOwner.fromMap);
+  }
 
-    if (maps.isNotEmpty) {
-      return ShopOwner.fromMap(maps.first);
-    }
-    return null;
+  Future<ShopOwner?> getShopOwnerById(int id) async {
+    final snapshot = await shopOwnersRef.child(id.toString()).get();
+    final data = _readSingleMap(snapshot);
+    if (data == null) return null;
+    return ShopOwner.fromMap(data);
   }
 
   Future<List<ShopOwner>> getAllShopOwners() async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(shopOwnerTable);
-    return List.generate(maps.length, (i) => ShopOwner.fromMap(maps[i]));
+    return _readAll(shopOwnersRef, ShopOwner.fromMap);
   }
 
   Future<int> updateShopOwner(ShopOwner shopOwner) async {
-    final db = await database;
-    return await db.update(
-      shopOwnerTable,
-      shopOwner.toMap(),
-      where: '$columnId = ?',
-      whereArgs: [shopOwner.id],
-    );
+    final id = shopOwner.id ?? _generateId();
+    final map = shopOwner.toMap();
+    map['id'] = id;
+    await shopOwnersRef.child(id.toString()).set(map);
+    return 1;
   }
 
   Future<int> deleteShopOwner(int id) async {
-    final db = await database;
-    return await db.delete(
-      shopOwnerTable,
-      where: '$columnId = ?',
-      whereArgs: [id],
-    );
+    await shopOwnersRef.child(id.toString()).remove();
+    return 1;
   }
 
-  // Admin operations
   Future<int> insertAdmin(Admin admin) async {
-    final db = await database;
-    try {
-      return await db.insert(
-        adminTable,
-        admin.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    } catch (e) {
-      throw Exception('Failed to insert admin: $e');
-    }
+    final id = admin.id ?? _generateId();
+    final map = admin.toMap();
+    map['id'] = id;
+    await adminsRef.child(id.toString()).set(map);
+    return id;
   }
 
   Future<Admin?> getAdminByEmail(String email) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      adminTable,
-      where: '$columnEmail = ?',
-      whereArgs: [email],
-    );
-
-    if (maps.isNotEmpty) {
-      return Admin.fromMap(maps.first);
-    }
-    return null;
+    return _readOne(adminsRef.orderByChild(columnEmail).equalTo(email), Admin.fromMap);
   }
 
   Future<Admin?> getAdminById(int id) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      adminTable,
-      where: '$columnId = ?',
-      whereArgs: [id],
-    );
-
-    if (maps.isNotEmpty) {
-      return Admin.fromMap(maps.first);
-    }
-    return null;
+    final snapshot = await adminsRef.child(id.toString()).get();
+    final data = _readSingleMap(snapshot);
+    if (data == null) return null;
+    return Admin.fromMap(data);
   }
 
   Future<List<Admin>> getAllAdmins() async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(adminTable);
-    return List.generate(maps.length, (i) => Admin.fromMap(maps[i]));
+    return _readAll(adminsRef, Admin.fromMap);
   }
 
   Future<List<Admin>> getActiveAdmins() async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      adminTable,
-      where: '$columnIsActive = ?',
-      whereArgs: [1],
-    );
-    return List.generate(maps.length, (i) => Admin.fromMap(maps[i]));
+    final admins = await getAllAdmins();
+    return admins.where((admin) => admin.isActive).toList();
   }
 
   Future<int> updateAdmin(Admin admin) async {
-    final db = await database;
-    return await db.update(
-      adminTable,
-      admin.toMap(),
-      where: '$columnId = ?',
-      whereArgs: [admin.id],
-    );
+    final id = admin.id ?? _generateId();
+    final map = admin.toMap();
+    map['id'] = id;
+    await adminsRef.child(id.toString()).set(map);
+    return 1;
   }
 
   Future<int> updateAdminLastLogin(int adminId) async {
-    final db = await database;
-    return await db.update(
-      adminTable,
-      {columnLastLogin: DateTime.now().toIso8601String()},
-      where: '$columnId = ?',
-      whereArgs: [adminId],
-    );
+    await adminsRef.child(adminId.toString()).update({
+      columnLastLogin: DateTime.now().toIso8601String(),
+    });
+    return 1;
   }
 
   Future<int> deactivateAdmin(int adminId) async {
-    final db = await database;
-    return await db.update(
-      adminTable,
-      {columnIsActive: 0},
-      where: '$columnId = ?',
-      whereArgs: [adminId],
-    );
+    await adminsRef.child(adminId.toString()).update({columnIsActive: 0});
+    return 1;
   }
 
   Future<int> activateAdmin(int adminId) async {
-    final db = await database;
-    return await db.update(
-      adminTable,
-      {columnIsActive: 1},
-      where: '$columnId = ?',
-      whereArgs: [adminId],
-    );
+    await adminsRef.child(adminId.toString()).update({columnIsActive: 1});
+    return 1;
   }
 
   Future<int> deleteAdmin(int id) async {
-    final db = await database;
-    return await db.delete(
-      adminTable,
-      where: '$columnId = ?',
-      whereArgs: [id],
-    );
+    await adminsRef.child(id.toString()).remove();
+    return 1;
   }
 
-  // Booking operations
   Future<int> createBooking({
     required int customerId,
     required int shopId,
@@ -454,51 +264,60 @@ class DatabaseHelper {
     double? customerLongitude,
     String status = 'booked',
   }) async {
-    final db = await database;
-    return await db.insert(
-      bookingTable,
-      {
-        columnCustomerId: customerId,
-        columnShopId: shopId,
-        columnStatus: status,
-        columnCreatedAt: DateTime.now().toIso8601String(),
-        columnBookingLatitude: customerLatitude,
-        columnBookingLongitude: customerLongitude,
-      },
-    );
+    final id = _generateId();
+    final data = {
+      columnId: id,
+      columnCustomerId: customerId,
+      columnShopId: shopId,
+      columnStatus: status,
+      columnCreatedAt: DateTime.now().toIso8601String(),
+      columnBookingLatitude: customerLatitude,
+      columnBookingLongitude: customerLongitude,
+    };
+    await bookingsRef.child(id.toString()).set(data);
+    return id;
   }
 
   Future<Map<String, dynamic>?> getLatestBookingForCustomerShop({
     required int customerId,
     required int shopId,
   }) async {
-    final db = await database;
-    final results = await db.query(
-      bookingTable,
-      where: '$columnCustomerId = ? AND $columnShopId = ?',
-      whereArgs: [customerId, shopId],
-      orderBy: '$columnCreatedAt DESC',
-      limit: 1,
-    );
-    if (results.isNotEmpty) {
-      return Map<String, dynamic>.from(results.first);
-    }
-    return null;
+    final bookings = await _readAll(bookingsRef, (map) => map);
+    final matches = bookings.where((booking) {
+      final bookingCustomerId = int.tryParse(booking[columnCustomerId].toString()) ?? 0;
+      final bookingShopId = int.tryParse(booking[columnShopId].toString()) ?? 0;
+      return bookingCustomerId == customerId && bookingShopId == shopId;
+    }).toList();
+
+    matches.sort((a, b) {
+      final aDate = (a[columnCreatedAt] ?? '').toString();
+      final bDate = (b[columnCreatedAt] ?? '').toString();
+      return bDate.compareTo(aDate);
+    });
+
+    return matches.isNotEmpty ? matches.first : null;
   }
 
-  Future<int?> getBookingIdForCustomerShop({required int customerId, required int shopId}) async {
-    final db = await database;
-    final results = await db.query(
-      bookingTable,
-      where: '$columnCustomerId = ? AND $columnShopId = ? AND $columnStatus = ?',
-      whereArgs: [customerId, shopId, 'booked'],
-      orderBy: '$columnCreatedAt DESC',
-      limit: 1,
-    );
-    if (results.isNotEmpty) {
-      return results.first[columnId] as int?;
-    }
-    return null;
+  Future<int?> getBookingIdForCustomerShop({
+    required int customerId,
+    required int shopId,
+  }) async {
+    final bookings = await _readAll(bookingsRef, (map) => map);
+    final matches = bookings.where((booking) {
+      final bookingCustomerId = int.tryParse(booking[columnCustomerId].toString()) ?? 0;
+      final bookingShopId = int.tryParse(booking[columnShopId].toString()) ?? 0;
+      return bookingCustomerId == customerId &&
+          bookingShopId == shopId &&
+          booking[columnStatus] == 'booked';
+    }).toList();
+
+    if (matches.isEmpty) return null;
+    matches.sort((a, b) {
+      final aDate = (a[columnCreatedAt] ?? '').toString();
+      final bDate = (b[columnCreatedAt] ?? '').toString();
+      return bDate.compareTo(aDate);
+    });
+    return int.tryParse(matches.first[columnId].toString());
   }
 
   Future<int> insertBookingMessage({
@@ -506,114 +325,110 @@ class DatabaseHelper {
     required String sender,
     required String message,
   }) async {
-    final db = await database;
-    return await db.insert(
-      bookingMessageTable,
-      {
-        columnBookingId: bookingId,
-        columnSender: sender,
-        columnMessage: message,
-        columnCreatedAt: DateTime.now().toIso8601String(),
-      },
-    );
+    final id = _generateId();
+    final data = {
+      columnId: id,
+      columnBookingId: bookingId,
+      columnSender: sender,
+      columnMessage: message,
+      columnCreatedAt: DateTime.now().toIso8601String(),
+    };
+    await bookingMessagesRef.child(id.toString()).set(data);
+    return id;
   }
 
   Future<List<Map<String, dynamic>>> getBookingsForShopOwner(int shopId) async {
-    final db = await database;
-    return await db.rawQuery('''
-      SELECT b.$columnId as bookingId,
-              b.$columnCustomerId as customerId,
-             b.$columnCreatedAt as createdAt,
-             b.$columnStatus as status,
-              b.$columnBookingLatitude as bookingLatitude,
-              b.$columnBookingLongitude as bookingLongitude,
-             c.$columnFirstName as customerFirstName,
-             c.$columnLastName as customerLastName,
-             c.$columnPhone as customerPhone,
-             c.$columnEmail as customerEmail,
-             c.$columnLatitude as customerLatitude,
-             c.$columnLongitude as customerLongitude,
-             bm.$columnMessage as lastMessage,
-             bm.$columnSender as lastMessageSender,
-             bm.$columnCreatedAt as lastMessageAt
-      FROM $bookingTable b
-      INNER JOIN $customerTable c ON c.$columnId = b.$columnCustomerId
-      LEFT JOIN $bookingMessageTable bm
-        ON bm.$columnBookingId = b.$columnId
-       AND bm.$columnCreatedAt = (
-          SELECT MAX($columnCreatedAt)
-          FROM $bookingMessageTable
-          WHERE $columnBookingId = b.$columnId
-        )
-      WHERE b.$columnShopId = ?
-      ORDER BY b.$columnCreatedAt DESC
-    ''', [shopId]);
+    final bookings = await _readAll(bookingsRef, (map) => map);
+    final filtered = bookings.where((booking) {
+      final bookingShopId = int.tryParse(booking[columnShopId].toString()) ?? 0;
+      return bookingShopId == shopId;
+    }).toList();
+
+    filtered.sort((a, b) {
+      final aDate = (a[columnCreatedAt] ?? '').toString();
+      final bDate = (b[columnCreatedAt] ?? '').toString();
+      return bDate.compareTo(aDate);
+    });
+
+    final messages = await _readAll(bookingMessagesRef, (map) => map);
+    final result = <Map<String, dynamic>>[];
+
+    for (final booking in filtered) {
+      final bookingId = int.tryParse(booking[columnId].toString()) ?? 0;
+      final customerId = int.tryParse(booking[columnCustomerId].toString()) ?? 0;
+      final customer = await getCustomerById(customerId);
+      final latest = messages.where((message) {
+        final msgBookingId = int.tryParse(message[columnBookingId].toString()) ?? 0;
+        return msgBookingId == bookingId;
+      }).toList();
+      latest.sort((a, b) {
+        final aDate = (a[columnCreatedAt] ?? '').toString();
+        final bDate = (b[columnCreatedAt] ?? '').toString();
+        return bDate.compareTo(aDate);
+      });
+
+      final item = Map<String, dynamic>.from(booking);
+      item['customerFirstName'] = customer?.firstName ?? '';
+      item['customerLastName'] = customer?.lastName ?? '';
+      item['customerPhone'] = customer?.phone ?? '';
+      item['customerEmail'] = customer?.email ?? '';
+      item['customerLatitude'] = customer?.latitude;
+      item['customerLongitude'] = customer?.longitude;
+      item['lastMessage'] = latest.isNotEmpty ? latest.first[columnMessage] : null;
+      item['lastMessageSender'] = latest.isNotEmpty ? latest.first[columnSender] : null;
+      item['lastMessageAt'] = latest.isNotEmpty ? latest.first[columnCreatedAt] : null;
+      result.add(item);
+    }
+
+    return result;
   }
 
-  Future<int> updateBookingStatus({required int bookingId, required String status}) async {
-    final db = await database;
-    return await db.update(
-      bookingTable,
-      {columnStatus: status},
-      where: '$columnId = ?',
-      whereArgs: [bookingId],
-    );
+  Future<int> updateBookingStatus({
+    required int bookingId,
+    required String status,
+  }) async {
+    await bookingsRef.child(bookingId.toString()).update({columnStatus: status});
+    return 1;
   }
 
-  // Get shops by vehicle category
   Future<List<ShopOwner>> getShopOwnersByVehicleCategory(String vehicleCategory) async {
-    final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      shopOwnerTable,
-      where: 'vehicleCategory = ?',
-      whereArgs: [vehicleCategory],
-    );
-    return List.generate(maps.length, (i) => ShopOwner.fromMap(maps[i]));
+    final owners = await getAllShopOwners();
+    return owners
+        .where((owner) => owner.vehicleCategory.toLowerCase().contains(vehicleCategory.toLowerCase()))
+        .toList();
   }
 
-  // Get shops by multiple vehicle categories
   Future<List<ShopOwner>> getShopOwnersByVehicleCategories(List<String> categories) async {
-    if (categories.isEmpty) return [];
-    final db = await database;
-    final placeholders = List.filled(categories.length, '?').join(',');
-    final List<Map<String, dynamic>> maps = await db.query(
-      shopOwnerTable,
-      where: 'vehicleCategory IN ($placeholders)',
-      whereArgs: categories,
-    );
-    return List.generate(maps.length, (i) => ShopOwner.fromMap(maps[i]));
+    if (categories.isEmpty) return const <ShopOwner>[];
+    final owners = await getAllShopOwners();
+    final normalized = categories.map((value) => value.toLowerCase()).toSet();
+    return owners
+        .where((owner) => normalized.any((category) => owner.vehicleCategory.toLowerCase().contains(category)))
+        .toList();
   }
 
-  // Helper: Get customer vehicle categories (stub, replace with real logic)
   Future<List<String>> getCustomerVehicleCategories(String email) async {
-    final db = await database;
-    final results = await db.rawQuery('''
-      SELECT DISTINCT s.$columnVehicleCategory as vehicleCategory
-      FROM $customerTable c
-      INNER JOIN $bookingTable b ON b.$columnCustomerId = c.$columnId
-      INNER JOIN $shopOwnerTable s ON s.$columnId = b.$columnShopId
-      WHERE c.$columnEmail = ?
-    ''', [email]);
+    final customer = await getCustomerByEmail(email);
+    if (customer == null) return const <String>[];
 
+    final bookings = await _readAll(bookingsRef, (map) => map);
     final categories = <String>{};
-    for (final row in results) {
-      final raw = (row['vehicleCategory'] as String?) ?? '';
-      if (raw.isEmpty) continue;
-      for (final item in raw.split(',')) {
+    for (final booking in bookings) {
+      final bookingCustomerId = int.tryParse(booking[columnCustomerId].toString()) ?? 0;
+      if (bookingCustomerId != (customer.id ?? 0)) continue;
+
+      final shopId = int.tryParse(booking[columnShopId].toString()) ?? 0;
+      final shop = await getShopOwnerById(shopId);
+      if (shop == null) continue;
+
+      for (final item in shop.vehicleCategory.split(',')) {
         final normalized = item.trim();
-        if (normalized.isNotEmpty) {
-          categories.add(normalized);
-        }
+        if (normalized.isNotEmpty) categories.add(normalized);
       }
     }
+
     return categories.toList();
   }
 
-  // Close database
-  Future<void> close() async {
-    final db = _database;
-    if (db != null) {
-      await db.close();
-    }
-  }
+  Future<void> close() async {}
 }

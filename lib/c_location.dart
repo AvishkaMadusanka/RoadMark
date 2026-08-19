@@ -1,6 +1,6 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:io' show Platform;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'utils/osrm_api.dart';
@@ -360,7 +360,8 @@ class _USONLocationScreenState extends State<USONLocationScreen> {
   }
 
   bool get _isDesktopPlatform {
-    return !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+    if (kIsWeb) return false;
+    return Platform.isWindows || Platform.isLinux || Platform.isMacOS;
   }
 
   Widget _buildUnsupportedMap() {

@@ -53,18 +53,20 @@ class ShopOwner {
   factory ShopOwner.fromMap(Map<String, dynamic> map) {
     return ShopOwner(
       id: map['id'],
-      shopName: map['shopName'],
-      vehicleCategory: map['vehicleCategory'],
-      phone: map['phone'],
-      email: map['email'],
-      password: map['password'],
-      logoPath: map['logoPath'],
-      profileImagePath: map['profileImagePath'],
-      latitude: map['latitude'],
-      longitude: map['longitude'],
-      createdAt: DateTime.parse(map['createdAt']),
+      shopName: (map['shopName'] ?? '').toString(),
+      vehicleCategory: (map['vehicleCategory'] ?? '').toString(),
+      phone: (map['phone'] ?? '').toString(),
+      email: (map['email'] ?? '').toString(),
+      password: (map['password'] ?? '').toString(),
+      logoPath: map['logoPath']?.toString(),
+      profileImagePath: map['profileImagePath']?.toString(),
+      latitude: map['latitude'] is num ? (map['latitude'] as num).toDouble() : null,
+      longitude: map['longitude'] is num ? (map['longitude'] as num).toDouble() : null,
+      createdAt: map['createdAt'] != null
+          ? DateTime.tryParse(map['createdAt'].toString()) ?? DateTime.now()
+          : DateTime.now(),
       isActive: map['isActive'] ?? 1,
-      isFavorite: map['isFavorite'] == 1,
+      isFavorite: map['isFavorite'] == 1 || map['isFavorite'] == true,
     );
   }
 

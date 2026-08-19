@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'c_home.dart';
@@ -327,8 +328,9 @@ class USONBrowseShopCard extends StatelessWidget {
                     width: double.infinity,
                     color: USONBrowseColors.searchGray,
                     child: imageUrl.isNotEmpty
-                        ? (imageUrl.startsWith('http')
-                            ? Image.network(
+                        ? (() {
+                            if (imageUrl.startsWith('http') || kIsWeb) {
+                              return Image.network(
                                 imageUrl,
                                 fit: BoxFit.cover,
                                 errorBuilder: (context, error, stackTrace) {
@@ -339,19 +341,22 @@ class USONBrowseShopCard extends StatelessWidget {
                                     ),
                                   );
                                 },
-                              )
-                            : Image.file(
-                                File(imageUrl),
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Center(
-                                    child: Icon(
-                                      Icons.image_outlined,
-                                      color: USONBrowseColors.darkGray,
-                                    ),
-                                  );
-                                },
-                              ))
+                              );
+                            }
+
+                            return Image.file(
+                              File(imageUrl),
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Center(
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    color: USONBrowseColors.darkGray,
+                                  ),
+                                );
+                              },
+                            );
+                          })()
                         : Center(
                             child: Icon(
                               Icons.image_outlined,
@@ -463,7 +468,6 @@ class _USONShopDetailScreenState extends State<USONShopDetailScreen> {
   bool _loadingBooking = true;
   bool _isBooked = false;
   int? _bookingId;
-  String? _bookingStatus;
 
   Future<void> _callShopPhone(String phone) async {
     final normalized = phone.trim();
@@ -499,7 +503,6 @@ class _USONShopDetailScreenState extends State<USONShopDetailScreen> {
     setState(() {
       _customer = customer;
       _bookingId = bookingId;
-      _bookingStatus = bookingStatus;
       _isBooked = bookingStatus == 'booked';
       _loadingBooking = false;
     });
@@ -612,7 +615,6 @@ class _USONShopDetailScreenState extends State<USONShopDetailScreen> {
       if (!mounted) return;
       setState(() {
         _bookingId = bookingId;
-        _bookingStatus = 'message';
       });
     }
 
@@ -652,15 +654,24 @@ class _USONShopDetailScreenState extends State<USONShopDetailScreen> {
               child: logoPath.isNotEmpty
                   ? ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: logoPath.startsWith('http')
-                          ? Image.network(
-                              logoPath,
-                              fit: BoxFit.cover,
-                            )
-                          : Image.file(
-                              File(logoPath),
-                              fit: BoxFit.cover,
-                            ),
+                      child: (() {
+                        if (logoPath.startsWith('http') || kIsWeb) {
+                          return Image.network(
+                            logoPath,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Center(
+                                child: Icon(Icons.image_outlined, size: 48, color: Colors.grey),
+                              );
+                            },
+                          );
+                        }
+
+                        return Image.file(
+                          File(logoPath),
+                          fit: BoxFit.cover,
+                        );
+                      })(),
                     )
                   : const Center(
                       child: Icon(Icons.image_outlined, size: 48, color: Colors.grey),

@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "322736181848",
+    "firebase_url": "https://roadmark-2e424-default-rtdb.firebaseio.com",
+    "project_id": "roadmark-2e424",
+    "storage_bucket": "roadmark-2e424.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:322736181848:android:6504a8d5e5bba94e04702d",
+        "android_client_info": {
+          "package_name": "RoadMark.com"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9WskedSLqjDKx9f8hA_ihZpqNqBeENhI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

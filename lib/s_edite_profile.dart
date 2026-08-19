@@ -1,6 +1,7 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
 
 /// USON Upload Image Modal Design System Colors
 class USONUploadColors {
@@ -405,10 +406,24 @@ class _USONUploadImageExampleScreenState
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.file(
-                    _selectedImage!,
-                    fit: BoxFit.cover,
-                  ),
+                  child: (() {
+                    if (kIsWeb) {
+                      return Image.network(
+                        _selectedImage!.path,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Center(
+                            child: Icon(Icons.image_outlined),
+                          );
+                        },
+                      );
+                    }
+
+                    return Image.file(
+                      _selectedImage!,
+                      fit: BoxFit.cover,
+                    );
+                  })(),
                 ),
               )
             else

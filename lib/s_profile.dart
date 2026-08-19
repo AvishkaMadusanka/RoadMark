@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 's_edite_profile.dart';
 import 's_edite_mobile.dart';
@@ -136,15 +137,10 @@ class USONProfileAvatar extends StatelessWidget {
               ),
             ],
           ),
-          child: imageFile != null
-              ? ClipOval(
-                  child: Image.file(
-                    imageFile!,
-                    fit: BoxFit.cover,
-                  ),
-                )
-              : imageUrl != null
-              ? ClipOval(
+          child: (() {
+            if (kIsWeb) {
+              if (imageUrl != null) {
+                return ClipOval(
                   child: Image.network(
                     imageUrl!,
                     fit: BoxFit.cover,
@@ -158,14 +154,69 @@ class USONProfileAvatar extends StatelessWidget {
                       );
                     },
                   ),
-                )
-              : Center(
-                  child: Icon(
-                    Icons.person_outline,
-                    size: 50,
-                    color: USONProfileColors.darkGray,
+                );
+              }
+              if (imageFile != null) {
+                return ClipOval(
+                  child: Image.network(
+                    imageFile!.path,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Center(
+                        child: Icon(
+                          Icons.person_outline,
+                          size: 50,
+                          color: USONProfileColors.darkGray,
+                        ),
+                      );
+                    },
                   ),
+                );
+              }
+              return Center(
+                child: Icon(
+                  Icons.person_outline,
+                  size: 50,
+                  color: USONProfileColors.darkGray,
                 ),
+              );
+            }
+
+            if (imageFile != null) {
+              return ClipOval(
+                child: Image.file(
+                  imageFile!,
+                  fit: BoxFit.cover,
+                ),
+              );
+            }
+
+            if (imageUrl != null) {
+              return ClipOval(
+                child: Image.network(
+                  imageUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Center(
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 50,
+                        color: USONProfileColors.darkGray,
+                      ),
+                    );
+                  },
+                ),
+              );
+            }
+
+            return Center(
+              child: Icon(
+                Icons.person_outline,
+                size: 50,
+                color: USONProfileColors.darkGray,
+              ),
+            );
+          })(),
         ),
       ),
     );
@@ -399,10 +450,17 @@ class _USONProfileScreenState extends State<USONProfileScreen> {
     if (!mounted) return;
     if (shopOwners.isEmpty) return;
     final shopOwner = shopOwners.first;
+    final imagePath = shopOwner.profileImagePath ?? shopOwner.logoPath;
     setState(() {
-      _profileImage.imageFile = shopOwner.profileImagePath != null
-          ? File(shopOwner.profileImagePath!)
-          : null;
+      if (kIsWeb) {
+        _profileImage.imageFile = null;
+        _profileImage.imageUrl = imagePath;
+      } else {
+        _profileImage.imageFile = imagePath != null && imagePath.isNotEmpty
+            ? File(imagePath)
+            : null;
+        _profileImage.imageUrl = null;
+      }
     });
   }
 
@@ -553,6 +611,7 @@ class _USONProfileScreenState extends State<USONProfileScreen> {
     final shopOwners = await _db.getAllShopOwners();
     if (shopOwners.isEmpty) return;
     final shopOwner = shopOwners.first;
+    shopOwner.logoPath = file.path;
     shopOwner.profileImagePath = file.path;
     await _db.updateShopOwner(shopOwner);
     if (!mounted) return;
